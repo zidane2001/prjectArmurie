@@ -1,0 +1,42 @@
+/* PLEASE NOTE: THESE TAILWIND IMPORTS SHOULD NEVER BE DELETED */
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+/* DO NOT DELETE THESE TAILWIND IMPORTS, OTHERWISE THE STYLING WILL NOT RENDER AT ALL */
+/* Import custom animations */
+@import './styles/animations.css';
+/* Custom color theme */
+:root {
+  --color-primary: #6B46C1; /* Purple 700 */
+  --color-primary-dark: #553C9A; /* Purple 800 */
+  --color-primary-light: #9F7AEA; /* Purple 400 */
+}
+/* Custom utility classes */
+.btn-primary {
+  @apply bg-purple-700 hover:bg-purple-800 text-white transition-colors duration-200;
+}
+.btn-secondary {
+  @apply bg-gray-200 hover:bg-gray-300 text-gray-800 transition-colors duration-200;
+}
+.btn-outline {
+  @apply border border-purple-700 text-purple-700 hover:bg-purple-700 hover:text-white transition-colors duration-200;
+}
+/* Line clamp utilities */
+.line-clamp-1 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.line-clamp-2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.line-clamp-3 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
