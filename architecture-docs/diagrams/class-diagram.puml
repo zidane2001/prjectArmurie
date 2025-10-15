@@ -1,0 +1,123 @@
+@startuml Diagramme de Classes - Colisselect
+
+' Entités principales
+class Shipment {
+  - int id
+  - string trackingNumber
+  - string status
+  - string origin
+  - string destination
+  - float weight
+  - DateTime createdAt
+  - DateTime updatedAt
+  - int customerId
+  + __construct(array data)
+  + getStatus(): string
+  + updateStatus(string status): void
+  + getTrackingInfo(): array
+}
+
+class Customer {
+  - int id
+  - string name
+  - string email
+  - string phone
+  - string address
+  - DateTime registeredAt
+  + __construct(array data)
+  + getShipments(): array
+  + createShipment(array data): Shipment
+}
+
+class Quote {
+  - int id
+  - float weight
+  - string origin
+  - string destination
+  - string serviceType
+  - float estimatedPrice
+  - DateTime createdAt
+  - int customerId
+  + __construct(array data)
+  + calculatePrice(): float
+  + convertToShipment(): Shipment
+}
+
+class Service {
+  - int id
+  - string name
+  - string description
+  - string type
+  - float baseRate
+  + __construct(array data)
+  + getDetails(): array
+  + calculateCost(float weight, string destination): float
+}
+
+class Testimonial {
+  - int id
+  - string customerName
+  - string content
+  - int rating
+  - DateTime createdAt
+  - bool isApproved
+  + __construct(array data)
+  + approve(): void
+  + display(): string
+}
+
+class BlogPost {
+  - int id
+  - string title
+  - string content
+  - string excerpt
+  - DateTime publishedAt
+  - string author
+  - bool isPublished
+  + __construct(array data)
+  + publish(): void
+  + getPreview(): string
+}
+
+' Services/Controllers
+class ShipmentController {
+  - Database db
+  + trackShipment(string trackingNumber): Shipment
+  + createShipment(array data): Shipment
+  + updateShipmentStatus(int id, string status): bool
+}
+
+class QuoteController {
+  - Database db
+  + generateQuote(array data): Quote
+  + calculateTariff(float weight, string destination, string serviceType): float
+}
+
+class BlogController {
+  - Database db
+  + getAllPosts(int limit): array
+  + getPost(int id): BlogPost
+  + createPost(array data): BlogPost
+}
+
+class Database {
+  - PDO connection
+  + __construct(array config)
+  + query(string sql, array params): array
+  + execute(string sql, array params): bool
+  + getConnection(): PDO
+}
+
+' Relations
+Customer "1" --> "*" Shipment : possède
+Customer "1" --> "*" Quote : demande
+ShipmentController --> Shipment : gère
+ShipmentController --> Database : utilise
+QuoteController --> Quote : gère
+QuoteController --> Service : consulte
+QuoteController --> Database : utilise
+BlogController --> BlogPost : gère
+BlogController --> Database : utilise
+Service "1" --> "*" Quote : appliqué à
+
+@enduml

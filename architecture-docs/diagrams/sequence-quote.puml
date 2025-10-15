@@ -1,0 +1,60 @@
+@startuml Diagramme de Séquence - Génération de Devis
+
+actor Utilisateur
+participant "Frontend\n(HTML/JS)" as Frontend
+participant "QuoteController\n(PHP)" as Controller
+participant "Service\n(PHP)" as Service
+participant "Database\n(MySQL)" as DB
+
+Utilisateur -> Frontend: Remplit formulaire devis\n(poids, origine, destination, type service)
+activate Frontend
+
+Frontend -> Frontend: Validation côté client\n(champs requis, format)
+
+Frontend -> Controller: POST /api/quote.php\n{weight, origin, destination, serviceType}
+activate Controller
+
+Controller -> Controller: Validation données entrée\n(sanitize, vérifier types)
+
+Controller -> DB: SELECT * FROM services\nWHERE type = ?
+activate DB
+DB --> Controller: Retour données service
+deactivate DB
+
+Controller -> Service: calculateCost(weight, destination)
+activate Service
+
+Service -> Service: Appliquer formule tarification\n- Poids × taux de base\n- Facteur distance\n- Surcharge destination
+
+Service -> DB: SELECT rate_multiplier\nFROM destinations\nWHERE country = ?
+activate DB
+DB --> Service: Facteur tarifaire
+deactivate DB
+
+Service --> Controller: Prix calculé
+deactivate Service
+
+Controller -> DB: INSERT INTO quotes\n(customer_id, weight, origin,\ndestination, service_type, price)
+activate DB
+DB --> Controller: Quote ID
+deactivate DB
+
+Controller -> Controller: Créer objet Quote
+
+Controller --> Frontend: JSON Response\n{quoteId, price, estimatedDelivery, serviceDetails}
+deactivate Controller
+
+Frontend -> Frontend: Afficher résultats devis
+
+Frontend --> Utilisateur: Présente le devis\navec options de confirmation
+deactivate Frontend
+
+alt Utilisateur confirme le devis
+    Utilisateur -> Frontend: Clic "Confirmer devis"
+    Frontend -> Controller: POST /api/shipment.php\n{quoteId}
+    Controller -> Controller: Convertir devis en envoi
+    Controller --> Frontend: Confirmation création envoi
+    Frontend --> Utilisateur: Affiche numéro de tracking
+end
+
+@enduml
