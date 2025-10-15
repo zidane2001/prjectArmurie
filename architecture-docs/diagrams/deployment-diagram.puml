@@ -1,0 +1,111 @@
+@startuml Diagramme de Déploiement - Infrastructure Colisselect
+
+node "Client (Navigateur)" as Client {
+    artifact "HTML/CSS/JS" as FrontendAssets
+    component "Application Web" as WebApp
+}
+
+node "VPS Server (Linux)" as VPS {
+    node "LiteSpeed Web Server" as WebServer {
+        artifact "Static Files" as Static
+        component "SSL/TLS" as SSL
+    }
+    
+    node "PHP-FPM 8.1+" as PHP {
+        artifact "API PHP Scripts" as PHPScripts
+        component "Session Manager" as Sessions
+        component "APCu Cache" as Cache
+    }
+    
+    node "MySQL Server 8.0" as MySQL {
+        database "colisselect_db" as DB {
+            artifact "Tables" as Tables
+            artifact "Stored Procedures" as SP
+        }
+        component "Backup Service" as Backup
+    }
+    
+    node "Cron Jobs" as Cron {
+        artifact "Sync Script" as SyncScript
+        artifact "Backup Script" as BackupScript
+    }
+}
+
+cloud "Services Externes" as External {
+    node "API Logistique" as LogisticsAPI {
+        component "DHL API"
+        component "FedEx API"
+    }
+    
+    node "SMTP Server" as SMTP {
+        component "Email Service"
+    }
+    
+    node "CDN (Optional)" as CDN {
+        artifact "Images/Assets"
+    }
+}
+
+node "Backup Storage" as BackupStorage {
+    database "Remote Backups" as RemoteDB
+}
+
+' Connexions Client-Serveur
+Client -down-> WebServer : HTTPS (443)
+WebApp ..> CDN : GET static assets
+
+' Connexions internes VPS
+WebServer -down-> PHP : FastCGI
+WebServer --> Static : serve files
+PHP -down-> MySQL : TCP (3306)
+PHP --> Cache : local memory
+Cron --> PHP : execute scripts
+Cron --> MySQL : backup operations
+
+' Connexions externes
+PHP --> LogisticsAPI : HTTPS API calls
+PHP --> SMTP : SMTP (587/TLS)
+Backup --> BackupStorage : Encrypted transfer (SCP/SFTP)
+
+' Notes
+note right of VPS
+  **Spécifications Serveur:**
+  - OS: Ubuntu 22.04 LTS
+  - RAM: 4GB
+  - Storage: 80GB SSD
+  - Bande passante: 2TB/mois
+  - Localisation: Europe (latence optimale)
+end note
+
+note right of MySQL
+  **Configuration DB:**
+  - InnoDB engine
+  - UTF8MB4 charset
+  - Backup quotidien 3h AM
+  - Retention 30 jours
+end note
+
+note left of Cache
+  **Cache Strategy:**
+  - Tarifs: TTL 1h
+  - Blog posts: TTL 15min
+  - Tracking: no cache
+end note
+
+note right of SSL
+  **Sécurité:**
+  - Let's Encrypt SSL
+  - TLS 1.3
+  - HSTS enabled
+  - Firewall: UFW
+end note
+
+note bottom of Cron
+  **Tâches planifiées:**
+  - Sync tracking: toutes les 30min
+  - Backup DB: quotidien 3h
+  - Nettoyage logs: hebdomadaire
+  - Email digest: quotidien 9h
+end note
+
+@enduml

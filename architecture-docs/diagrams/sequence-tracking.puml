@@ -1,0 +1,60 @@
+@startuml Diagramme de Séquence - Suivi d'Envoi
+
+actor Utilisateur
+participant "Frontend\n(HTML/JS)" as Frontend
+participant "ShipmentController\n(PHP)" as Controller
+participant "Shipment\n(Entity)" as Entity
+participant "Database\n(MySQL)" as DB
+participant "External API\n(Logistique)" as API
+
+Utilisateur -> Frontend: Saisit numéro de tracking
+activate Frontend
+
+Frontend -> Frontend: Validation format\ntracking number
+
+Frontend -> Controller: GET /api/track.php?tracking={number}
+activate Controller
+
+Controller -> Controller: Sanitize tracking number
+
+Controller -> DB: SELECT * FROM shipments\nWHERE trackingNumber = ?
+activate DB
+DB --> Controller: Données envoi
+deactivate DB
+
+alt Envoi trouvé
+    Controller -> Entity: new Shipment(data)
+    activate Entity
+    
+    alt Statut nécessite mise à jour
+        Controller -> API: GET /tracking/{number}
+        activate API
+        API --> Controller: Statut temps réel
+        deactivate API
+        
+        Controller -> Entity: updateStatus(newStatus)
+        
+        Entity -> DB: UPDATE shipments\nSET status = ?, updatedAt = ?\nWHERE id = ?
+        activate DB
+        DB --> Entity: Success
+        deactivate DB
+    end
+    
+    Entity -> Entity: getTrackingInfo()
+    Entity --> Controller: Informations complètes
+    deactivate Entity
+    
+    Controller --> Frontend: JSON Response\n{tracking, status, location,\nestimatedDelivery, history}
+    
+    Frontend -> Frontend: Afficher timeline statut
+    Frontend --> Utilisateur: Présente informations\nde suivi avec carte
+    
+else Envoi non trouvé
+    Controller --> Frontend: JSON Response\n{error: "Not found"}
+    Frontend --> Utilisateur: Message d'erreur\n"Numéro invalide"
+end
+
+deactivate Controller
+deactivate Frontend
+
+@enduml

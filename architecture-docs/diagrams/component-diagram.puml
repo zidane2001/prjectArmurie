@@ -1,0 +1,118 @@
+@startuml Diagramme de Composants - Architecture Colisselect
+
+skinparam componentStyle rectangle
+
+package "Frontend - Couche Présentation" {
+    [Page Accueil] as Home
+    [Module Tracking] as Track
+    [Module Devis] as Quote
+    [Page Services] as Services
+    [Blog/Témoignages] as Content
+    [Assets (CSS/JS)] as Assets
+    
+    component "Framework JS" as JS {
+        [jQuery]
+        [AJAX Handler]
+        [Form Validator]
+    }
+}
+
+package "Backend - Couche Métier" {
+    [API REST (PHP)] as API
+    
+    component "Controllers" as Controllers {
+        [ShipmentController]
+        [QuoteController]
+        [BlogController]
+        [AuthController]
+    }
+    
+    component "Business Logic" as Logic {
+        [Rate Calculator]
+        [Tracking Service]
+        [Email Service]
+    }
+    
+    component "Entities/Models" as Models {
+        [Shipment]
+        [Customer]
+        [Quote]
+        [BlogPost]
+    }
+}
+
+package "Couche Données" {
+    database "MySQL Database" as DB {
+        [shipments]
+        [customers]
+        [quotes]
+        [blog_posts]
+        [testimonials]
+        [services]
+    }
+    
+    [Cache (APCu)] as Cache
+}
+
+package "Services Externes" {
+    [API Logistique] as LogisticsAPI
+    [Service Email (SMTP)] as SMTP
+    [Service Paiement] as Payment
+}
+
+package "Infrastructure" {
+    [Web Server (LiteSpeed)] as WebServer
+    [PHP-FPM] as PHP
+    [SSL/TLS] as SSL
+}
+
+' Relations Frontend
+Home --> JS : utilise
+Track --> JS : utilise
+Quote --> JS : utilise
+Content --> JS : utilise
+
+JS --> API : Requêtes HTTP/AJAX
+
+' Relations Backend
+API --> Controllers : route requests
+Controllers --> Logic : appelle
+Controllers --> Models : manipule
+Logic --> Models : utilise
+
+Models --> DB : CRUD operations
+Logic --> Cache : lecture/écriture
+
+' Services Externes
+Logic --> LogisticsAPI : synchronisation
+Logic --> SMTP : notifications
+Controllers --> Payment : traitement paiements
+
+' Infrastructure
+WebServer --> PHP : execute
+WebServer --> SSL : sécurise
+PHP --> API : interprète
+
+' Configuration
+note right of Cache
+  Cache pour:
+  - Tarifs fréquents
+  - Pages statiques
+  - Requêtes DB
+end note
+
+note right of API
+  RESTful endpoints:
+  - /api/track.php
+  - /api/quote.php
+  - /api/blog.php
+end note
+
+note left of LogisticsAPI
+  Intégrations:
+  - DHL API
+  - FedEx API
+  - UPS API
+end note
+
+@enduml
