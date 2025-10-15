@@ -1,0 +1,109 @@
+@startuml QuoteSequenceDiagram
+!theme plain
+skinparam backgroundColor white
+
+title Séquence de Génération de Devis - Colisselect
+
+actor Utilisateur as User
+participant "Frontend\n(JavaScript)" as Frontend
+participant "Quote Controller\n(PHP)" as Controller
+participant "Quote Model\n(PHP)" as Model
+participant "Rate Calculator\n(Service)" as Calculator
+participant "Database\n(MySQL)" as DB
+participant "Email Service\n(SMTP)" as Email
+participant "Validation Service" as Validator
+
+== Saisie des Informations ==
+
+User -> Frontend: Remplit formulaire devis\n(origine, destination, poids, dimensions)
+activate Frontend
+
+Frontend -> Frontend: Validation côté client\n(champs requis, formats)
+note right: Validation JavaScript\nimmédiate pour UX
+
+alt Validation échouée
+    Frontend -> User: Affiche erreurs de validation
+else Validation réussie
+    Frontend -> Controller: POST /api/quotes\n{origin, destination, weight, dimensions, service}
+    activate Controller
+    
+    == Traitement Serveur ==
+    
+    Controller -> Validator: validateQuoteData(requestData)
+    activate Validator
+    
+    alt Données invalides
+        Validator -> Controller: ValidationException
+        Controller -> Frontend: HTTP 400\n{errors: [...]}
+        Frontend -> User: Affiche erreurs serveur
+    else Données valides
+        Validator -> Controller: Données validées
+        deactivate Validator
+        
+        Controller -> Model: createQuote(validatedData)
+        activate Model
+        
+        == Calcul du Tarif ==
+        
+        Model -> Calculator: calculateRate(origin, destination, weight, dimensions, service)
+        activate Calculator
+        
+        Calculator -> DB: SELECT base_rates WHERE service_type = ?
+        activate DB
+        DB -> Calculator: Base rates data
+        deactivate DB
+        
+        Calculator -> Calculator: Calcul distance\n(API géolocalisation ou table distances)
+        Calculator -> Calculator: Application multiplicateurs\n(poids, dimensions, distance)
+        Calculator -> Calculator: Application remises\n(volume, client fidèle)
+        
+        Calculator -> Model: Retourne prix calculé + détails
+        deactivate Calculator
+        
+        == Sauvegarde et Notification ==
+        
+        Model -> DB: INSERT INTO quotes\n(origin, destination, weight, price, valid_until, ...)
+        activate DB
+        DB -> Model: quote_id généré
+        deactivate DB
+        
+        Model -> Controller: Quote object avec ID et prix
+        deactivate Model
+        
+        par Envoi email asynchrone
+            Controller -> Email: sendQuoteEmail(quote)
+            activate Email
+            Email -> Email: Génère template HTML\navec détails du devis
+            Email -> User: 📧 Email avec devis PDF
+            deactivate Email
+        end
+        
+        Controller -> Frontend: HTTP 200\n{quote_id, price, currency, valid_until, details}
+        deactivate Controller
+        
+        == Affichage Résultat ==
+        
+        Frontend -> Frontend: Parse réponse JSON
+        Frontend -> User: Affiche devis formaté\n+ bouton "Confirmer commande"
+        
+        alt Utilisateur confirme
+            User -> Frontend: Clique "Confirmer commande"
+            Frontend -> Controller: POST /api/quotes/{id}/convert
+            note right: Conversion du devis\nen commande réelle
+        end
+    end
+end
+
+deactivate Frontend
+
+note over User, Email
+    **Points clés de la séquence :**
+    
+    1. **Validation en cascade** : Client puis serveur
+    2. **Calcul intelligent** : Prise en compte multiple facteurs
+    3. **Persistance** : Sauvegarde pour suivi et conversion
+    4. **Communication** : Email automatique avec PDF
+    5. **UX optimisée** : Réponse rapide + confirmation visuelle
+end note
+
+@enduml

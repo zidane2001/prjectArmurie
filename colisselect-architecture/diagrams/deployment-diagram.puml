@@ -1,0 +1,178 @@
+@startuml DeploymentDiagram
+!theme plain
+skinparam backgroundColor white
+
+title Diagramme de Déploiement - Colisselect Infrastructure
+
+node "VPS Server (Ubuntu 22.04 LTS)" as VPS {
+    
+    node "Web Server Layer" as WebLayer {
+        component "LiteSpeed Web Server" as LiteSpeed {
+            port "443 (HTTPS)" as HTTPS
+            port "80 (HTTP -> Redirect)" as HTTP
+        }
+        
+        component "SSL Certificate\n(Let's Encrypt)" as SSL
+        
+        folder "Static Assets" as StaticFiles {
+            file "CSS/JS Files" as Assets
+            file "Images/Videos" as Media
+            file "Fonts" as Fonts
+        }
+    }
+    
+    node "Application Layer" as AppLayer {
+        component "PHP 8.2 Runtime" as PHP {
+            component "OpCache" as OpCache
+            component "APCu Cache" as APCu
+        }
+        
+        folder "Application Code" as AppCode {
+            folder "/public" as PublicDir
+            folder "/src" as SrcDir
+            folder "/templates" as Templates
+            folder "/config" as Config
+        }
+    }
+    
+    node "Data Layer" as DataLayer {
+        database "MySQL 8.0" as MySQL {
+            schema "colisselect_db" as MainDB
+            schema "colisselect_logs" as LogsDB
+        }
+        
+        component "Redis Cache" as Redis {
+            note right: Session storage\nAPI cache\nRate limiting
+        }
+    }
+    
+    node "File System" as FileSystem {
+        folder "/var/log/colisselect" as Logs {
+            file "application.log" as AppLog
+            file "error.log" as ErrorLog
+            file "access.log" as AccessLog
+        }
+        
+        folder "/uploads" as Uploads {
+            file "testimonial_photos/" as Photos
+            file "blog_images/" as BlogImages
+            file "documents/" as Docs
+        }
+        
+        folder "/backups" as Backups {
+            file "daily_db_backup.sql" as DBBackup
+            file "weekly_files_backup.tar.gz" as FilesBackup
+        }
+    }
+    
+    node "Monitoring & Security" as MonitoringLayer {
+        component "Fail2Ban" as Fail2Ban
+        component "UFW Firewall" as Firewall
+        component "Logrotate" as LogRotate
+        component "Cron Jobs" as CronJobs
+    }
+}
+
+cloud "External Services" as ExternalServices {
+    component "Email Service\n(SendGrid/SMTP)" as EmailService {
+        interface "SMTP 587/TLS" as SMTP
+    }
+    
+    component "Logistics APIs" as LogisticsAPIs {
+        component "DHL API" as DHL
+        component "FedEx API" as FedEx
+        component "UPS API" as UPS
+        interface "HTTPS/REST" as LogisticsHTTPS
+    }
+    
+    component "Payment Gateway" as PaymentGW {
+        component "PayPal API" as PayPal
+        component "Stripe API" as Stripe
+        interface "HTTPS/Webhooks" as PaymentHTTPS
+    }
+    
+    component "Geolocation Service" as GeoService {
+        component "Google Maps API" as GoogleMaps
+        component "OpenStreetMap" as OSM
+        interface "HTTPS/REST" as GeoHTTPS
+    }
+    
+    component "CDN Service\n(Cloudflare)" as CDN {
+        note right: Static assets delivery\nDDoS protection\nSSL termination
+    }
+}
+
+cloud "Client Devices" as Clients {
+    actor "Desktop Browser\n(Chrome, Firefox, Safari)" as Desktop
+    actor "Mobile Browser\n(iOS Safari, Android Chrome)" as Mobile
+    actor "Admin Panel\n(Authenticated Users)" as Admin
+    
+    component "Progressive Web App\n(PWA)" as PWA
+}
+
+cloud "Backup & Monitoring" as BackupMonitoring {
+    component "External Backup\n(AWS S3 / Google Drive)" as ExternalBackup
+    component "Uptime Monitoring\n(Pingdom / UptimeRobot)" as UptimeMonitor
+    component "Error Tracking\n(Sentry)" as ErrorTracking
+}
+
+' Connections - Client to Server
+Desktop --> CDN : HTTPS/443
+Mobile --> CDN : HTTPS/443
+Admin --> CDN : HTTPS/443
+
+CDN --> LiteSpeed : HTTPS/443
+LiteSpeed --> SSL : Certificate validation
+LiteSpeed --> StaticFiles : Serve assets
+LiteSpeed --> PHP : Process requests
+
+' Internal Server Connections
+PHP --> MySQL : PDO/MySQL (3306)
+PHP --> Redis : Redis Protocol (6379)
+PHP --> AppCode : File system access
+PHP --> Logs : Write logs
+
+' External Service Connections
+PHP --> EmailService : SMTP
+PHP --> LogisticsAPIs : LogisticsHTTPS
+PHP --> PaymentGW : PaymentHTTPS
+PHP --> GeoService : GeoHTTPS
+
+' Backup and Monitoring
+MySQL --> ExternalBackup : Automated backups
+Logs --> ExternalBackup : Log archival
+VPS --> UptimeMonitor : Health checks
+PHP --> ErrorTracking : Error reporting
+
+' Security and Maintenance
+Firewall --> LiteSpeed : Port filtering
+Fail2Ban --> Firewall : IP blocking
+CronJobs --> Backups : Scheduled tasks
+CronJobs --> LogRotate : Log management
+
+note top of VPS
+    **Server Specifications:**
+    - CPU: 4 vCores
+    - RAM: 8GB
+    - Storage: 160GB SSD
+    - Bandwidth: 1TB/month
+    - OS: Ubuntu 22.04 LTS
+end note
+
+note bottom of ExternalServices
+    **API Rate Limits:**
+    - DHL: 1000 calls/day
+    - FedEx: 5000 calls/day
+    - SendGrid: 40,000 emails/month
+    - Google Maps: 25,000 calls/day
+end note
+
+note right of BackupMonitoring
+    **Backup Strategy:**
+    - Database: Daily automated
+    - Files: Weekly automated
+    - Retention: 30 days local, 90 days external
+    - Recovery: RTO 4h, RPO 24h
+end note
+
+@enduml

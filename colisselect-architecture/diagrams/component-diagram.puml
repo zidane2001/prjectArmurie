@@ -1,0 +1,231 @@
+@startuml ComponentDiagram
+!theme plain
+skinparam backgroundColor white
+
+title Diagramme de Composants - Architecture Colisselect
+
+package "Frontend Layer" as FrontendLayer {
+    
+    component "User Interface" as UI {
+        component "HTML5 Templates" as HTMLTemplates
+        component "CSS3 Stylesheets" as CSS
+        component "Responsive Framework" as ResponsiveCSS
+        port "DOM Events" as DOMEvents
+    }
+    
+    component "JavaScript Modules" as JSModules {
+        component "Quote Calculator" as QuoteJS
+        component "Tracking Widget" as TrackingJS
+        component "Form Validator" as ValidatorJS
+        component "AJAX Handler" as AjaxJS
+        port "API Calls" as APICalls
+    }
+    
+    component "Progressive Web App" as PWA {
+        component "Service Worker" as ServiceWorker
+        component "Offline Cache" as OfflineCache
+        component "Push Notifications" as PushNotifications
+    }
+}
+
+package "Backend Layer" as BackendLayer {
+    
+    component "HTTP Router" as Router {
+        port "HTTP Requests" as HTTPIn
+        port "Route Dispatch" as RouteOut
+    }
+    
+    component "Controllers" as Controllers {
+        component "Quote Controller" as QuoteController
+        component "Tracking Controller" as TrackingController
+        component "Blog Controller" as BlogController
+        component "Admin Controller" as AdminController
+        port "Business Logic" as BusinessLogic
+    }
+    
+    component "Models & Entities" as Models {
+        component "Shipment Model" as ShipmentModel
+        component "Quote Model" as QuoteModel
+        component "User Model" as UserModel
+        component "Blog Model" as BlogModel
+        port "Data Operations" as DataOps
+    }
+    
+    component "Services Layer" as Services {
+        component "Rate Calculator" as RateCalculator
+        component "Email Service" as EmailService
+        component "Authentication Service" as AuthService
+        component "File Upload Service" as FileService
+        component "API Integration Service" as APIService
+    }
+    
+    component "Middleware" as Middleware {
+        component "Authentication Middleware" as AuthMiddleware
+        component "CSRF Protection" as CSRFMiddleware
+        component "Rate Limiting" as RateLimitMiddleware
+        component "Logging Middleware" as LoggingMiddleware
+    }
+}
+
+package "Data Access Layer" as DataLayer {
+    
+    component "Database Abstraction" as DatabaseAbstraction {
+        component "PDO Connection Pool" as PDOPool
+        component "Query Builder" as QueryBuilder
+        component "Migration Manager" as MigrationManager
+        port "SQL Queries" as SQLQueries
+    }
+    
+    component "Repository Pattern" as Repositories {
+        component "Shipment Repository" as ShipmentRepo
+        component "Quote Repository" as QuoteRepo
+        component "User Repository" as UserRepo
+        component "Blog Repository" as BlogRepo
+    }
+    
+    component "Cache Layer" as CacheLayer {
+        component "Redis Cache" as RedisCache
+        component "APCu Cache" as APCuCache
+        component "File Cache" as FileCache
+        port "Cache Operations" as CacheOps
+    }
+}
+
+package "External Integrations" as ExternalLayer {
+    
+    component "Logistics APIs" as LogisticsAPIs {
+        component "DHL Integration" as DHLIntegration
+        component "FedEx Integration" as FedExIntegration
+        component "UPS Integration" as UPSIntegration
+        port "Tracking Data" as TrackingData
+    }
+    
+    component "Communication Services" as CommServices {
+        component "SMTP Client" as SMTPClient
+        component "SMS Gateway" as SMSGateway
+        component "Push Notification Service" as PushService
+        port "Notifications" as NotificationPort
+    }
+    
+    component "Payment Processing" as PaymentServices {
+        component "PayPal SDK" as PayPalSDK
+        component "Stripe SDK" as StripeSDK
+        component "Webhook Handler" as WebhookHandler
+        port "Payment Events" as PaymentEvents
+    }
+    
+    component "Geolocation Services" as GeoServices {
+        component "Google Maps API" as GoogleMapsAPI
+        component "Distance Calculator" as DistanceCalc
+        component "Address Validator" as AddressValidator
+        port "Geo Data" as GeoData
+    }
+}
+
+package "Infrastructure" as Infrastructure {
+    
+    database "MySQL Database" as MySQL {
+        schema "Main Database" as MainSchema
+        schema "Logs Database" as LogsSchema
+        port "Database Connection" as DBConnection
+    }
+    
+    component "File System" as FileSystem {
+        folder "Upload Directory" as UploadDir
+        folder "Log Files" as LogFiles
+        folder "Cache Directory" as CacheDir
+        folder "Backup Directory" as BackupDir
+    }
+    
+    component "Security Layer" as Security {
+        component "SSL/TLS Handler" as SSLHandler
+        component "Firewall Rules" as FirewallRules
+        component "Intrusion Detection" as IntrusionDetection
+        component "Backup Manager" as BackupManager
+    }
+}
+
+' Frontend Connections
+HTMLTemplates --> DOMEvents
+CSS --> ResponsiveCSS
+JSModules --> APICalls
+ServiceWorker --> OfflineCache
+QuoteJS --> AjaxJS
+TrackingJS --> AjaxJS
+
+' Frontend to Backend
+APICalls --> HTTPIn
+DOMEvents --> HTTPIn
+
+' Backend Internal Connections
+HTTPIn --> RouteOut
+RouteOut --> Controllers
+Controllers --> BusinessLogic
+BusinessLogic --> Models
+Models --> DataOps
+Controllers --> Services
+Services --> Middleware
+
+' Backend to Data Layer
+DataOps --> Repositories
+Repositories --> DatabaseAbstraction
+DatabaseAbstraction --> SQLQueries
+Models --> CacheLayer
+CacheLayer --> CacheOps
+
+' Backend to External Services
+Services --> LogisticsAPIs
+Services --> CommServices
+Services --> PaymentServices
+Services --> GeoServices
+
+APIService --> TrackingData
+EmailService --> NotificationPort
+RateCalculator --> GeoData
+
+' Data Layer to Infrastructure
+SQLQueries --> DBConnection
+CacheOps --> RedisCache
+Repositories --> MySQL
+
+' Infrastructure Connections
+MySQL --> MainSchema
+MySQL --> LogsSchema
+FileSystem --> UploadDir
+FileSystem --> LogFiles
+Security --> SSLHandler
+Security --> BackupManager
+
+note top of FrontendLayer
+    **Frontend Technologies:**
+    - HTML5 + CSS3 + ES6+
+    - jQuery for DOM manipulation
+    - Progressive Web App capabilities
+    - Responsive design (mobile-first)
+end note
+
+note top of BackendLayer
+    **Backend Architecture:**
+    - PHP 8.2 with MVC pattern
+    - RESTful API design
+    - Middleware-based request processing
+    - Service-oriented architecture
+end note
+
+note top of DataLayer
+    **Data Management:**
+    - Repository pattern for data access
+    - Multi-level caching strategy
+    - Database abstraction layer
+    - Migration system for schema evolution
+end note
+
+note bottom of ExternalLayer
+    **External Dependencies:**
+    - Third-party logistics APIs
+    - Payment gateway integrations
+    - Communication services
+    - Geolocation and mapping services
+end note
+
+@enduml

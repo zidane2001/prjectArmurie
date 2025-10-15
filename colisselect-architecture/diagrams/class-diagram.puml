@@ -1,0 +1,250 @@
+@startuml ColisselectClassDiagram
+!theme plain
+skinparam backgroundColor white
+skinparam classBackgroundColor lightblue
+skinparam classBorderColor black
+
+title Diagramme de Classes - Colisselect
+
+package "User Management" {
+    class User {
+        +int id
+        +string email
+        +string password_hash
+        +string first_name
+        +string last_name
+        +string phone
+        +string address
+        +boolean is_active
+        +datetime created_at
+        +datetime updated_at
+        --
+        +authenticate(password): bool
+        +getShipments(): Shipment[]
+        +getQuotes(): Quote[]
+        +updateProfile(data): void
+        +hashPassword(password): string
+    }
+    
+    class UserSession {
+        +string session_id
+        +int user_id
+        +datetime created_at
+        +datetime expires_at
+        +string ip_address
+        --
+        +isValid(): bool
+        +refresh(): void
+        +destroy(): void
+    }
+}
+
+package "Shipping Management" {
+    class Shipment {
+        +int id
+        +string tracking_number
+        +string status
+        +string service_type
+        +string origin_address
+        +string destination_address
+        +decimal weight
+        +decimal length
+        +decimal width
+        +decimal height
+        +decimal declared_value
+        +decimal shipping_cost
+        +int user_id
+        +datetime pickup_date
+        +datetime estimated_delivery
+        +datetime created_at
+        +datetime updated_at
+        --
+        +updateStatus(status, location): void
+        +getTrackingHistory(): TrackingEvent[]
+        +calculateCost(): decimal
+        +generateTrackingNumber(): string
+        +isDelivered(): bool
+    }
+    
+    class TrackingEvent {
+        +int id
+        +int shipment_id
+        +string status
+        +string location
+        +string description
+        +datetime event_date
+        +string event_type
+        --
+        +getShipment(): Shipment
+        +getStatusMessage(): string
+    }
+    
+    enum ShipmentStatus {
+        PENDING
+        PICKED_UP
+        IN_TRANSIT
+        OUT_FOR_DELIVERY
+        DELIVERED
+        EXCEPTION
+        RETURNED
+    }
+    
+    enum ServiceType {
+        STANDARD
+        EXPRESS
+        OVERNIGHT
+        INTERNATIONAL
+        MARITIME
+    }
+}
+
+package "Quote System" {
+    class Quote {
+        +int id
+        +string origin_country
+        +string origin_city
+        +string destination_country
+        +string destination_city
+        +decimal weight
+        +decimal length
+        +decimal width
+        +decimal height
+        +string service_type
+        +decimal price
+        +string currency
+        +datetime valid_until
+        +string customer_email
+        +string customer_name
+        +string customer_phone
+        +boolean is_converted
+        +datetime created_at
+        --
+        +isValid(): bool
+        +calculatePrice(): decimal
+        +convertToShipment(): Shipment
+        +sendByEmail(): void
+        +getFormattedPrice(): string
+    }
+    
+    class RateCalculator {
+        +calculateRate(origin, destination, weight, dimensions, service): decimal
+        +getBaseRate(service): decimal
+        +getDistanceMultiplier(origin, destination): decimal
+        +getWeightMultiplier(weight): decimal
+        +getDimensionMultiplier(dimensions): decimal
+        +applyDiscounts(rate, customer): decimal
+    }
+}
+
+package "Content Management" {
+    class BlogPost {
+        +int id
+        +string title
+        +string slug
+        +text content
+        +text excerpt
+        +string category
+        +string tags
+        +string featured_image
+        +boolean published
+        +int author_id
+        +datetime published_at
+        +datetime created_at
+        +datetime updated_at
+        --
+        +getUrl(): string
+        +getExcerpt(length): string
+        +isPublished(): bool
+        +generateSlug(): string
+        +getRelatedPosts(): BlogPost[]
+    }
+    
+    class Testimonial {
+        +int id
+        +string client_name
+        +string company
+        +string position
+        +text content
+        +int rating
+        +string client_photo
+        +boolean approved
+        +boolean featured
+        +datetime created_at
+        --
+        +isApproved(): bool
+        +isFeatured(): bool
+        +getStarRating(): string
+        +approve(): void
+    }
+    
+    class Category {
+        +int id
+        +string name
+        +string slug
+        +text description
+        +int parent_id
+        +boolean active
+        --
+        +getPosts(): BlogPost[]
+        +getParent(): Category
+        +getChildren(): Category[]
+    }
+}
+
+package "Configuration" {
+    class Setting {
+        +int id
+        +string key
+        +text value
+        +string type
+        +string description
+        +datetime updated_at
+        --
+        +getValue(): mixed
+        +setValue(value): void
+        +getTypedValue(): mixed
+    }
+    
+    class Country {
+        +int id
+        +string name
+        +string code
+        +string continent
+        +boolean active
+        +decimal base_rate_multiplier
+        --
+        +getCities(): City[]
+        +isActive(): bool
+    }
+    
+    class City {
+        +int id
+        +string name
+        +string postal_code
+        +int country_id
+        +decimal latitude
+        +decimal longitude
+        +boolean active
+        --
+        +getCountry(): Country
+        +getDistance(City other): decimal
+    }
+}
+
+' Relations
+User ||--o{ Shipment : "owns"
+User ||--o{ Quote : "requests"
+User ||--o{ UserSession : "has"
+
+Shipment ||--o{ TrackingEvent : "has"
+Shipment }o--|| ShipmentStatus : "has status"
+Shipment }o--|| ServiceType : "uses service"
+
+Quote }o--|| RateCalculator : "calculated by"
+
+BlogPost }o--|| Category : "belongs to"
+BlogPost }o--|| User : "authored by"
+
+Country ||--o{ City : "contains"
+
+@enduml
