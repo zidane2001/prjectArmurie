@@ -1,0 +1,138 @@
+@startuml TrackingSequenceDiagram
+!theme plain
+skinparam backgroundColor white
+
+title Séquence de Suivi d'Envoi (Tracking) - Colisselect
+
+actor Utilisateur as User
+participant "Frontend\n(JavaScript)" as Frontend
+participant "Tracking Controller\n(PHP)" as Controller
+participant "Shipment Model\n(PHP)" as Model
+participant "Database\n(MySQL)" as DB
+participant "External API\n(DHL/FedEx)" as ExternalAPI
+participant "Cache Service\n(Redis)" as Cache
+
+== Recherche par Numéro de Tracking ==
+
+User -> Frontend: Saisit numéro de tracking\n(ex: COL123456789)
+activate Frontend
+
+Frontend -> Frontend: Validation format\n(regex pattern)
+
+alt Format invalide
+    Frontend -> User: Message d'erreur format
+else Format valide
+    Frontend -> Controller: GET /api/tracking/{trackingNumber}
+    activate Controller
+    
+    == Vérification Cache ==
+    
+    Controller -> Cache: GET tracking:{trackingNumber}
+    activate Cache
+    
+    alt Cache hit (données récentes < 15min)
+        Cache -> Controller: Données tracking cached
+        deactivate Cache
+        Controller -> Frontend: HTTP 200 + données tracking
+        Frontend -> User: Affichage immédiat du statut
+        
+    else Cache miss ou données expirées
+        deactivate Cache
+        
+        == Recherche Base de Données ==
+        
+        Controller -> Model: findByTrackingNumber(trackingNumber)
+        activate Model
+        
+        Model -> DB: SELECT * FROM shipments\nWHERE tracking_number = ?
+        activate DB
+        
+        alt Envoi trouvé en base
+            DB -> Model: Shipment data
+            deactivate DB
+            
+            Model -> DB: SELECT * FROM tracking_events\nWHERE shipment_id = ? ORDER BY event_date DESC
+            activate DB
+            DB -> Model: Tracking events history
+            deactivate DB
+            
+            == Mise à jour depuis API Externe ==
+            
+            par Synchronisation asynchrone
+                Model -> ExternalAPI: GET /track/{trackingNumber}
+                activate ExternalAPI
+                
+                alt API disponible
+                    ExternalAPI -> Model: Latest tracking data
+                    Model -> DB: UPDATE/INSERT nouveaux événements
+                    Model -> Cache: SET tracking:{trackingNumber} (TTL: 15min)
+                else API indisponible
+                    note right: Utilise données en base\n(mode dégradé)
+                end
+                deactivate ExternalAPI
+            end
+            
+            Model -> Controller: Shipment + TrackingEvents
+            deactivate Model
+            
+        else Envoi non trouvé en base
+            deactivate DB
+            deactivate Model
+            
+            == Recherche API Externe Uniquement ==
+            
+            Controller -> ExternalAPI: GET /track/{trackingNumber}
+            activate ExternalAPI
+            
+            alt Trouvé sur API externe
+                ExternalAPI -> Controller: External tracking data
+                deactivate ExternalAPI
+                
+                note right: Envoi géré par partenaire\nmais pas encore en base locale
+                
+            else Non trouvé nulle part
+                deactivate ExternalAPI
+                Controller -> Frontend: HTTP 404\n{error: "Tracking number not found"}
+                Frontend -> User: Message "Numéro non trouvé"
+            end
+        end
+        
+        == Formatage et Réponse ==
+        
+        alt Données trouvées
+            Controller -> Controller: Format tracking data\n(statut, étapes, estimation)
+            Controller -> Cache: SET tracking:{trackingNumber} (TTL: 15min)
+            Controller -> Frontend: HTTP 200\n{status, events, estimated_delivery, ...}
+            deactivate Controller
+            
+            Frontend -> Frontend: Parse et format données
+            Frontend -> User: Affichage timeline tracking\n+ carte géographique
+        end
+    end
+end
+
+deactivate Frontend
+
+== Mise à jour Automatique (Optionnel) ==
+
+loop Toutes les 30 secondes (si page active)
+    Frontend -> Controller: GET /api/tracking/{trackingNumber}/status
+    note right: Polling léger pour\nmises à jour temps réel
+    Controller -> Frontend: {status, last_update}
+    
+    alt Nouveau statut
+        Frontend -> User: Notification push\n"Votre colis a été livré !"
+    end
+end
+
+note over User, Cache
+    **Optimisations de Performance :**
+    
+    1. **Cache multi-niveau** : Redis + cache navigateur
+    2. **API externes** : Timeout 5s + fallback base locale
+    3. **Polling intelligent** : Fréquence adaptée au statut
+    4. **Données historiques** : Persistance locale complète
+    5. **Mode dégradé** : Fonctionnement même si API externe HS
+end note
+
+@enduml
